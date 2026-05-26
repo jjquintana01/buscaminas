@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>💣 Buscaminas</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323&display=swap');
+
+  :root {
+    --cell-size: 32px;
+    --font-cell: 20px;
+  }
+
+  @media (max-width: 480px) {
+    :root {
+      --cell-size: 28px;
+      --font-cell: 17px;
+    }
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: #008080;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 100vh;
+    padding: 16px 6px 60px;
+    font-family: 'Share Tech Mono', monospace;
+    background-image:
+      repeating-linear-gradient(45deg,rgba(0,80,80,0.3) 0px,rgba(0,80,80,0.3) 1px,transparent 1px,transparent 8px);
+    touch-action: manipulation;
+  }
+
+  .title-bar-wrapper { width: 100%; max-width: 600px; }
+
+  .title-bar {
+    background: linear-gradient(to right, #000080, #1084d0);
+    color: white;
+    font-family: 'VT323', monospace;
+    font-size: 18px;
+    padding: 3px 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    letter-spacing: 1px;
+  }
+  .title-bar .tb-title { flex: 1; }
+  .tb-btn {
+    width: 16px; height: 14px;
+    background: #c0c0c0;
+    border-top: 2px solid #fff; border-left: 2px solid #fff;
+    border-bottom: 2px solid #808080; border-right: 2px solid #808080;
+    font-size: 9px; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; color: #000; font-weight: bold;
+  }
+
+  .window {
+    background: #c0c0c0;
+    border-top: 3px solid #fff; border-left: 3px solid #fff;
+    border-bottom: 3px solid #808080; border-right: 3px solid #808080;
+    padding: 8px;
+    width: 100%;
+  }
+
+  /* TOP PANEL */
+  .panel-top {
+    background: #c0c0c0;
+    border-top: 2px solid #808080; border-left: 2px solid #808080;
+    border-bottom: 2px solid #fff; border-right: 2px solid #fff;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    gap: 8px;
+  }
+
+  .lcd {
+    background: #000; color: #ff0000;
+    font-family: 'VT323', monospace; font-size: 34px;
+    letter-spacing: 3px; padding: 2px 6px; min-width: 60px;
+    text-align: center;
+    border-top: 2px solid #808080; border-left: 2px solid #808080;
+    border-bottom: 2px solid #fff; border-right: 2px solid #fff;
+    line-height: 1; text-shadow: 0 0 8px #ff0000aa;
+    flex-shrink: 0;
+  }
+
+  .center-controls { display: flex; flex-direction: column; align-items: center; gap: 5px; flex-shrink: 0; }
+
+  .face-btn {
+    width: 36px; height: 36px; font-size: 22px;
+    background: #c0c0c0;
+    border-top: 3px solid #fff; border-left: 3px solid #fff;
+    border-bottom: 3px solid #808080; border-right: 3px solid #808080;
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    user-select: none; flex-shrink: 0;
+  }
+  .face-btn:active {
+    border-top: 3px solid #808080; border-left: 3px solid #808080;
+    border-bottom: 3px solid #fff; border-right: 3px solid #fff;
+  }
+
+  .diff-select {
+    font-family: 'Share Tech Mono', monospace; font-size: 11px;
+    background: #c0c0c0;
+    border-top: 2px solid #808080; border-left: 2px solid #808080;
+    border-bottom: 2px solid #fff; border-right: 2px solid #fff;
+    padding: 2px 3px; cursor: pointer; outline: none; color: #000;
+    max-width: 130px;
+  }
+
+  /* GRID */
+  .grid-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .grid-container {
+    border-top: 3px solid #808080; border-left: 3px solid #808080;
+    border-bottom: 3px solid #fff; border-right: 3px solid #fff;
+    display: inline-block; line-height: 0;
+  }
+
+  .grid { display: grid; gap: 0; }
+
+  .cell {
+    width: var(--cell-size); height: var(--cell-size);
+    background: #c0c0c0;
+    border-top: 3px solid #fff; border-left: 3px solid #fff;
+    border-bottom: 3px solid #808080; border-right: 3px solid #808080;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'VT323', monospace; font-size: var(--font-cell);
+    font-weight: bold; cursor: pointer; user-select: none;
+    touch-action: manipulation;
+  }
+
+  .cell.revealed {
+    background: #bdbdbd;
+    border-top: 1px solid #808080; border-left: 1px solid #808080;
+    border-bottom: 1px solid #bdbdbd; border-right: 1px solid #bdbdbd;
+    cursor: default;
+  }
+
+  .cell.flagged::after  { content: '🚩'; font-size: calc(var(--font-cell) - 2px); }
+  .cell.question::after { content: '❓'; font-size: calc(var(--font-cell) - 3px); }
+  .cell.mine-revealed::after, .cell.exploded::after { content: '💣'; font-size: calc(var(--font-cell) - 2px); }
+  .cell.exploded  { background: #ff0000 !important; }
+  .cell.wrong-flag::after { content: '❌'; font-size: calc(var(--font-cell) - 3px); }
+
+  .n1{color:#0000ff}.n2{color:#007b00}.n3{color:#ff0000}
+  .n4{color:#00007b}.n5{color:#7b0000}.n6{color:#007b7b}
+  .n7{color:#000000}.n8{color:#7b7b7b}
+
+  /* ===== FLAG TOGGLE BAR ===== */
+  .flag-bar {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: #333;
+  }
+
+  .flag-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #c0c0c0;
+    border-top: 3px solid #fff; border-left: 3px solid #fff;
+    border-bottom: 3px solid #808080; border-right: 3px solid #808080;
+    padding: 5px 12px;
+    cursor: pointer;
+    font-family: 'VT323', monospace;
+    font-size: 20px;
+    letter-spacing: 1px;
+    user-select: none;
+    transition: background 0.1s;
+  }
+
+  .flag-toggle.active {
+    background: #a0a0a0;
+    border-top: 3px solid #808080; border-left: 3px solid #808080;
+    border-bottom: 3px solid #fff; border-right: 3px solid #fff;
+  }
+
+  .flag-indicator {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: #cc0000;
+    display: inline-block;
+    box-shadow: inset 0 1px 2px rgba(0,0,0,0.4);
+    transition: background 0.2s;
+  }
+  .flag-toggle.active .flag-indicator { background: #00aa00; }
+
+  .mode-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: #444;
+    min-width: 90px;
+  }
+
+  /* OVERLAY */
+  .overlay {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.6);
+    align-items: center; justify-content: center; z-index: 100;
+  }
+  .overlay.show { display: flex; }
+  .overlay-box {
+    background: #c0c0c0;
+    border-top: 3px solid #fff; border-left: 3px solid #fff;
+    border-bottom: 3px solid #808080; border-right: 3px solid #808080;
+    padding: 20px 30px; text-align: center;
+  }
+  .overlay-title { font-family: 'VT323', monospace; font-size: 36px; margin-bottom: 8px; }
+  .overlay-sub   { font-size: 14px; color: #333; margin-bottom: 16px; font-family: 'Share Tech Mono', monospace; }
+  .overlay-btn {
+    background: #c0c0c0;
+    border-top: 3px solid #fff; border-left: 3px solid #fff;
+    border-bottom: 3px solid #808080; border-right: 3px solid #808080;
+    font-family: 'VT323', monospace; font-size: 22px;
+    padding: 4px 20px; cursor: pointer; letter-spacing: 1px;
+  }
+  .overlay-btn:active {
+    border-top: 3px solid #808080; border-left: 3px solid #808080;
+    border-bottom: 3px solid #fff; border-right: 3px solid #fff;
+  }
+  .best-times { margin-top: 10px; font-size: 12px; color: #555; font-family: 'Share Tech Mono', monospace; }
+</style>
+</head>
+<body>
+
+<div class="title-bar-wrapper">
+  <div class="title-bar">
+    <span>💣</span>
+    <span class="tb-title">Buscaminas</span>
+    <div class="tb-btn">_</div><div class="tb-btn">□</div><div class="tb-btn">✕</div>
+  </div>
+  <div class="window">
+    <div class="panel-top">
+      <div class="lcd" id="mine-counter">000</div>
+      <div class="center-controls">
+        <button class="face-btn" id="face-btn">🙂</button>
+        <select class="diff-select" id="diff-select" onchange="changeDifficulty()">
+          <option value="beginner">Principiante 9×9</option>
+          <option value="intermediate" selected>Intermedio 16×16</option>
+          <option value="expert">Experto 30×16</option>
+        </select>
+      </div>
+      <div class="lcd" id="timer">000</div>
+    </div>
+
+    <div class="grid-wrapper">
+      <div class="grid-container">
+        <div class="grid" id="grid"></div>
+      </div>
+    </div>
+
+    <!-- Flag Mode Toggle (mobile-friendly) -->
+    <div class="flag-bar">
+      <span class="mode-label" id="mode-label">Modo: Revelar</span>
+      <button class="flag-toggle" id="flag-toggle" onclick="toggleFlagMode()">
+        <span class="flag-indicator"></span>
+        🚩 Bandera
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Overlay -->
+<div class="overlay" id="overlay">
+  <div class="overlay-box">
+    <div class="overlay-title" id="overlay-title"></div>
+    <div class="overlay-sub"   id="overlay-sub"></div>
+    <button class="overlay-btn" onclick="restartGame()">[ Nueva partida ]</button>
+    <div class="best-times"    id="best-times"></div>
+  </div>
+</div>
+
+<script>
+const DIFFICULTIES = {
+  beginner:     { rows: 9,  cols: 9,  mines: 10 },
+  intermediate: { rows: 16, cols: 16, mines: 40 },
+  expert:       { rows: 16, cols: 30, mines: 99 },
+};
+const COLORS = ['','n1','n2','n3','n4','n5','n6','n7','n8'];
+
+let config, grid, revealed, flagged, question, minePositions;
+let gameOver, gameWon, firstClick;
+let timerInterval, seconds, minesLeft;
+let flagMode = false;
+let bestTimes = JSON.parse(localStorage.getItem('buscaminas-best') || '{}');
+
+const gridEl       = document.getElementById('grid');
+const faceBtn      = document.getElementById('face-btn');
+const mineCounter  = document.getElementById('mine-counter');
+const timerEl      = document.getElementById('timer');
+const overlay      = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlay-title');
+const overlaySub   = document.getElementById('overlay-sub');
+const bestTimesEl  = document.getElementById('best-times');
+const flagToggleBtn= document.getElementById('flag-toggle');
+const modeLabelEl  = document.getElementById('mode-label');
+
+function getDifficulty() { return document.getElementById('diff-select').value; }
+
+function toggleFlagMode() {
+  flagMode = !flagMode;
+  flagToggleBtn.classList.toggle('active', flagMode);
+  modeLabelEl.textContent = flagMode ? 'Modo: 🚩 Bandera' : 'Modo: Revelar';
+}
+
+function changeDifficulty() { restartGame(); }
+
+function initGame() {
+  config = DIFFICULTIES[getDifficulty()];
+  const { rows, cols, mines } = config;
+
+  grid         = Array.from({length: rows}, () => Array(cols).fill(0));
+  revealed     = Array.from({length: rows}, () => Array(cols).fill(false));
+  flagged      = Array.from({length: rows}, () => Array(cols).fill(false));
+  question     = Array.from({length: rows}, () => Array(cols).fill(false));
+  minePositions = [];
+
+  gameOver = false; gameWon = false; firstClick = true;
+  seconds = 0; minesLeft = mines;
+  flagMode = false;
+  flagToggleBtn.classList.remove('active');
+  modeLabelEl.textContent = 'Modo: Revelar';
+
+  clearInterval(timerInterval);
+  updateLCD(mineCounter, minesLeft);
+  updateLCD(timerEl, 0);
+  faceBtn.textContent = '🙂';
+  overlay.classList.remove('show');
+
+  gridEl.style.gridTemplateColumns = `repeat(${cols}, var(--cell-size))`;
+  gridEl.innerHTML = '';
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+
+      // Unified handler: works for mouse AND touch
+      cell.addEventListener('click', onCellClick);
+      cell.addEventListener('contextmenu', onRightClick);
+      gridEl.appendChild(cell);
+    }
+  }
+}
+
+function onCellClick(e) {
+  e.preventDefault();
+  if (gameOver || gameWon) return;
+  const r = +this.dataset.r, c = +this.dataset.c;
+
+  if (flagMode) {
+    // In flag mode, tap = toggle flag
+    cycleFlag(r, c);
+  } else {
+    // Normal reveal mode
+    if (flagged[r][c] || question[r][c]) return;
+    if (revealed[r][c]) { chordReveal(r, c); return; }
+    if (firstClick) { firstClick = false; placeMines(r, c); startTimer(); }
+    if (grid[r][c] === -1) explode(r, c);
+    else { revealCell(r, c); checkWin(); }
+  }
+}
+
+function onRightClick(e) {
+  e.preventDefault();
+  if (gameOver || gameWon) return;
+  const r = +this.dataset.r, c = +this.dataset.c;
+  if (revealed[r][c]) return;
+  cycleFlag(r, c);
+}
+
+function cycleFlag(r, c) {
+  if (revealed[r][c]) return;
+  if (!flagged[r][c] && !question[r][c]) {
+    flagged[r][c] = true; minesLeft--;
+  } else if (flagged[r][c]) {
+    flagged[r][c] = false; question[r][c] = true; minesLeft++;
+  } else {
+    question[r][c] = false;
+  }
+  updateLCD(mineCounter, minesLeft);
+  renderCell(r, c);
+}
+
+function placeMines(safeR, safeC) {
+  const { rows, cols, mines } = config;
+  const positions = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      if (Math.abs(r - safeR) > 1 || Math.abs(c - safeC) > 1)
+        positions.push([r, c]);
+  shuffle(positions);
+  minePositions = positions.slice(0, mines);
+  minePositions.forEach(([r, c]) => { grid[r][c] = -1; });
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      if (grid[r][c] === -1) continue;
+      let cnt = 0;
+      forNeighbors(r, c, (nr, nc) => { if (grid[nr][nc] === -1) cnt++; });
+      grid[r][c] = cnt;
+    }
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+function forNeighbors(r, c, fn) {
+  for (let dr = -1; dr <= 1; dr++)
+    for (let dc = -1; dc <= 1; dc++) {
+      if (dr === 0 && dc === 0) continue;
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < config.rows && nc >= 0 && nc < config.cols) fn(nr, nc);
+    }
+}
+
+function getCell(r, c) { return gridEl.querySelector(`[data-r="${r}"][data-c="${c}"]`); }
+
+function chordReveal(r, c) {
+  if (!revealed[r][c] || grid[r][c] <= 0) return;
+  let flagCount = 0;
+  forNeighbors(r, c, (nr, nc) => { if (flagged[nr][nc]) flagCount++; });
+  if (flagCount !== grid[r][c]) return;
+  let hitMine = false;
+  forNeighbors(r, c, (nr, nc) => {
+    if (!revealed[nr][nc] && !flagged[nr][nc]) {
+      if (grid[nr][nc] === -1) { hitMine = true; explode(nr, nc); }
+      else revealCell(nr, nc);
+    }
+  });
+  if (!hitMine) checkWin();
+}
+
+function revealCell(r, c) {
+  if (revealed[r][c] || flagged[r][c]) return;
+  revealed[r][c] = true; question[r][c] = false;
+  renderCell(r, c);
+  if (grid[r][c] === 0) forNeighbors(r, c, (nr, nc) => revealCell(nr, nc));
+}
+
+function renderCell(r, c) {
+  const cell = getCell(r, c);
+  if (!cell) return;
+  cell.className = 'cell';
+  cell.textContent = '';
+  if (!revealed[r][c]) {
+    if (flagged[r][c])  cell.classList.add('flagged');
+    else if (question[r][c]) cell.classList.add('question');
+    return;
+  }
+  cell.classList.add('revealed');
+  const val = grid[r][c];
+  if (val > 0) { cell.textContent = val; cell.classList.add(COLORS[val]); }
+}
+
+function explode(bomr, bomc) {
+  gameOver = true;
+  clearInterval(timerInterval);
+  faceBtn.textContent = '😵';
+  minePositions.forEach(([r, c]) => {
+    const cell = getCell(r, c);
+    if (!flagged[r][c]) cell.className = 'cell revealed mine-revealed';
+  });
+  const explodedCell = getCell(bomr, bomc);
+  explodedCell.className = 'cell revealed exploded';
+  for (let r = 0; r < config.rows; r++)
+    for (let c = 0; c < config.cols; c++)
+      if (flagged[r][c] && grid[r][c] !== -1) getCell(r, c).className = 'cell revealed wrong-flag';
+  setTimeout(() => showOverlay(false, seconds), 500);
+}
+
+function checkWin() {
+  for (let r = 0; r < config.rows; r++)
+    for (let c = 0; c < config.cols; c++)
+      if (!revealed[r][c] && grid[r][c] !== -1) return;
+  gameWon = true;
+  clearInterval(timerInterval);
+  faceBtn.textContent = '😎';
+  minePositions.forEach(([r, c]) => { if (!flagged[r][c]) { flagged[r][c] = true; renderCell(r, c); } });
+  minesLeft = 0; updateLCD(mineCounter, 0);
+  const diff = getDifficulty();
+  if (!bestTimes[diff] || seconds < bestTimes[diff]) {
+    bestTimes[diff] = seconds;
+    localStorage.setItem('buscaminas-best', JSON.stringify(bestTimes));
+  }
+  setTimeout(() => showOverlay(true, seconds), 300);
+}
+
+function showOverlay(won, time) {
+  overlayTitle.textContent = won ? '🎉 ¡GANASTE!' : '💥 ¡BOOM!';
+  overlaySub.textContent = won ? `Tiempo: ${time} segundos` : `Pisaste una mina en ${time}s`;
+  const diff = getDifficulty();
+  const best = bestTimes[diff];
+  bestTimesEl.textContent = best !== undefined ? `Mejor tiempo (${diff}): ${best}s` : '';
+  overlay.classList.add('show');
+}
+
+function startTimer() {
+  clearInterval(timerInterval);
+  seconds = 0;
+  timerInterval = setInterval(() => { if (seconds < 999) seconds++; updateLCD(timerEl, seconds); }, 1000);
+}
+
+function updateLCD(el, val) {
+  el.textContent = String(Math.max(0, Math.min(999, val))).padStart(3, '0');
+}
+
+function restartGame() { clearInterval(timerInterval); overlay.classList.remove('show'); initGame(); }
+
+faceBtn.addEventListener('click', restartGame);
+gridEl.addEventListener('contextmenu', e => e.preventDefault());
+
+initGame();
+</script>
+</body>
+</html> 
